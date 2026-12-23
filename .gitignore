@@ -1,0 +1,18 @@
+# Data, weights, caches and generated runs never belong in Git by default.
+/data/
+/runs/
+/cache/
+/releases/
+*.safetensors
+*.pt
+*.pth
+*.onnx
+!tests/**/*.onnx
+.env*
+.venv/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+node_modules/
+/dist/

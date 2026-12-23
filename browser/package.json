@@ -1,0 +1,14 @@
+{
+  "name": "distillery-browser-harness",
+  "private": true,
+  "type": "module",
+  "description": "Proves that a bundle works in a browser, on the visitor's device, without a server",
+  "license": "Apache-2.0",
+  "scripts": {
+    "start": "node serve.mjs",
+    "check": "node check.mjs"
+  },
+  "dependencies": {
+    "onnxruntime-web": "1.31.1"
+  }
+}

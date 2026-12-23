@@ -1,0 +1,116 @@
+{
+  "$defs": {
+    "Expected": {
+      "additionalProperties": false,
+      "properties": {
+        "logits": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Logits",
+          "type": "array"
+        },
+        "top": {
+          "title": "Top",
+          "type": "string"
+        },
+        "score": {
+          "title": "Score",
+          "type": "number"
+        },
+        "decision": {
+          "title": "Decision",
+          "type": "string"
+        }
+      },
+      "required": [
+        "logits",
+        "top",
+        "score",
+        "decision"
+      ],
+      "title": "Expected",
+      "type": "object"
+    },
+    "Fixture": {
+      "additionalProperties": false,
+      "properties": {
+        "file": {
+          "title": "File",
+          "type": "string"
+        },
+        "about": {
+          "title": "About",
+          "type": "string"
+        },
+        "attribution": {
+          "title": "Attribution",
+          "type": "string"
+        },
+        "input_sha256": {
+          "title": "Input Sha256",
+          "type": "string"
+        },
+        "input_samples": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "title": "Input Samples",
+          "type": "object"
+        },
+        "lossless": {
+          "title": "Lossless",
+          "type": "boolean"
+        },
+        "expected": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Expected"
+          },
+          "title": "Expected",
+          "type": "object"
+        }
+      },
+      "required": [
+        "file",
+        "about",
+        "attribution",
+        "input_sha256",
+        "input_samples",
+        "lossless",
+        "expected"
+      ],
+      "title": "Fixture",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "tolerance": {
+      "additionalProperties": {
+        "type": "number"
+      },
+      "title": "Tolerance",
+      "type": "object"
+    },
+    "fixtures": {
+      "items": {
+        "$ref": "#/$defs/Fixture"
+      },
+      "minItems": 1,
+      "title": "Fixtures",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "tolerance",
+    "fixtures"
+  ],
+  "title": "Fixtures",
+  "type": "object"
+}

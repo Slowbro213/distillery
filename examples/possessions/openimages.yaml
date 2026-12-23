@@ -1,0 +1,38 @@
+# What to collect from Open Images V7 for the Worldly Possessions pilot.
+#
+# Open Images labels are used for two things only:
+#   1. choosing candidate photos (the training pool is then treated as unlabeled)
+#   2. a public, image-level reference on the dev and test photos
+# They say "this object appears somewhere", never "this is the one prominent object".
+seed: 20261223
+# Photos are listed by Open Images as CC BY 2.0. Authorship is kept per photo.
+max_download_gb: 6.5
+
+classes:
+  mug:             {labels: ["/m/02jvh9"], related: ["/m/02p5f1q"]}               # Mug; Coffee cup
+  cat:             {labels: ["/m/01yrx"], related: []}
+  headphones:      {labels: ["/m/01b7fy"], related: []}
+  houseplant:      {labels: ["/m/03fp41"], related: ["/m/0fm3zh"]}               # Houseplant; Flowerpot
+  book:            {labels: ["/m/0bt_c3"], related: []}
+  game_controller: {labels: ["/m/0q56v", "/m/0311jl"], related: ["/m/044fq", "/m/0h8js0j", "/m/0h8jtfv", "/m/0h8ksky"]}
+
+# Lookalikes and unrelated subjects. A photo counts as an out-of-collection
+# reference only if none of the class or related labels above is positive on it.
+unknown:
+  lookalike:
+    ["/m/04kkgm", "/m/09tvcd", "/m/0118n_9r", "/m/01fh4r", "/m/03s_tn",          # bowl, glass, bottle, teapot, kettle
+     "/m/0bt9lr", "/m/021mh_", "/m/0306r", "/m/06mf6",                          # dog, stuffed toy, fox, rabbit
+     "/m/07sk94", "/m/0zvk5", "/m/0hg7b",                                       # headband, helmet, microphone
+     "/m/02s195", "/m/07j7r", "/m/0c9ph5",                                      # vase, tree, flower
+     "/m/058sv", "/m/016vv0", "/m/0bh9flk",                                     # magazine, notebook, tablet
+     "/m/0qjjc", "/m/020lf", "/m/03pby", "/m/050k8"]                            # remote, mouse, handheld console, phone
+  unrelated:
+    ["/m/09d_r", "/m/06z37_", "/m/01m2v", "/m/025s3q0", "/m/0cgh4", "/m/0k4j",  # mountain, frame, keyboard, landscape, building, car
+     "/m/02wbm", "/m/01mzpv", "/m/06rrc", "/m/07c52", "/m/0199g", "/m/015p6",   # food, chair, shoe, television, bicycle, bird
+     "/m/01bqvp", "/m/0dv5r", "/m/01x3z", "/m/02crq1"]                          # sky, camera, clock, couch
+
+# Upper limits per group. Rare subjects simply yield fewer photos.
+limits:
+  train: {class: 1700, related: 500, lookalike: 3000, unrelated: 2200}
+  dev:   {class: 150,  related: 30,  lookalike: 220,  unrelated: 160}
+  test:  {class: 200,  related: 40,  lookalike: 300,  unrelated: 220}

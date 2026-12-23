@@ -1,0 +1,92 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "transform": {
+      "const": "softmax",
+      "title": "Transform",
+      "type": "string"
+    },
+    "temperature": {
+      "exclusiveMinimum": 0,
+      "title": "Temperature",
+      "type": "number"
+    },
+    "calibrated": {
+      "title": "Calibrated",
+      "type": "boolean"
+    },
+    "rule": {
+      "enum": [
+        "probability",
+        "margin"
+      ],
+      "title": "Rule",
+      "type": "string"
+    },
+    "threshold": {
+      "maximum": 1,
+      "minimum": 0,
+      "title": "Threshold",
+      "type": "number"
+    },
+    "accept_when": {
+      "const": "score >= threshold",
+      "title": "Accept When",
+      "type": "string"
+    },
+    "ties": {
+      "const": "unknown",
+      "title": "Ties",
+      "type": "string"
+    },
+    "invalid_output": {
+      "const": "error",
+      "title": "Invalid Output",
+      "type": "string"
+    },
+    "background_output": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Background Output"
+    },
+    "unknown_id": {
+      "const": "unknown",
+      "title": "Unknown Id",
+      "type": "string"
+    },
+    "outputs": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Outputs",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "transform",
+    "temperature",
+    "calibrated",
+    "rule",
+    "threshold",
+    "accept_when",
+    "ties",
+    "invalid_output",
+    "background_output",
+    "unknown_id",
+    "outputs"
+  ],
+  "title": "Decision",
+  "type": "object"
+}

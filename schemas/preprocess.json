@@ -1,0 +1,132 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "steps": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Steps",
+      "type": "array"
+    },
+    "orientation": {
+      "const": "apply_exif",
+      "title": "Orientation",
+      "type": "string"
+    },
+    "color": {
+      "const": "rgb_ignore_profile",
+      "title": "Color",
+      "type": "string"
+    },
+    "alpha": {
+      "const": "composite_over_white",
+      "title": "Alpha",
+      "type": "string"
+    },
+    "frame": {
+      "const": "first",
+      "title": "Frame",
+      "type": "string"
+    },
+    "crop": {
+      "const": "center_square",
+      "title": "Crop",
+      "type": "string"
+    },
+    "interpolation": {
+      "const": "triangle_antialiased",
+      "title": "Interpolation",
+      "type": "string"
+    },
+    "size": {
+      "title": "Size",
+      "type": "integer"
+    },
+    "max_pixels": {
+      "title": "Max Pixels",
+      "type": "integer"
+    },
+    "input_range": {
+      "maxItems": 2,
+      "minItems": 2,
+      "prefixItems": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "number"
+        }
+      ],
+      "title": "Input Range",
+      "type": "array"
+    },
+    "mean": {
+      "maxItems": 3,
+      "minItems": 3,
+      "prefixItems": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "number"
+        }
+      ],
+      "title": "Mean",
+      "type": "array"
+    },
+    "std": {
+      "maxItems": 3,
+      "minItems": 3,
+      "prefixItems": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "number"
+        }
+      ],
+      "title": "Std",
+      "type": "array"
+    },
+    "layout": {
+      "const": "NCHW",
+      "title": "Layout",
+      "type": "string"
+    },
+    "rounding": {
+      "const": "none",
+      "title": "Rounding",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "steps",
+    "orientation",
+    "color",
+    "alpha",
+    "frame",
+    "crop",
+    "interpolation",
+    "size",
+    "max_pixels",
+    "input_range",
+    "mean",
+    "std",
+    "layout",
+    "rounding"
+  ],
+  "title": "Preprocess",
+  "type": "object"
+}

@@ -1,0 +1,228 @@
+{
+  "$defs": {
+    "ClassEntry": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "index": {
+          "title": "Index",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "index"
+      ],
+      "title": "ClassEntry",
+      "type": "object"
+    },
+    "FileEntry": {
+      "additionalProperties": false,
+      "properties": {
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        },
+        "bytes": {
+          "minimum": 0,
+          "title": "Bytes",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "sha256",
+        "bytes"
+      ],
+      "title": "FileEntry",
+      "type": "object"
+    },
+    "ModelEntry": {
+      "additionalProperties": false,
+      "properties": {
+        "architecture": {
+          "title": "Architecture",
+          "type": "string"
+        },
+        "parameters": {
+          "title": "Parameters",
+          "type": "integer"
+        },
+        "initialized_from": {
+          "title": "Initialized From",
+          "type": "string"
+        },
+        "teacher": {
+          "title": "Teacher",
+          "type": "string"
+        },
+        "files": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "propertyNames": {
+            "enum": [
+              "float32",
+              "int8"
+            ]
+          },
+          "title": "Files",
+          "type": "object"
+        },
+        "default": {
+          "enum": [
+            "float32",
+            "int8"
+          ],
+          "type": "string",
+          "title": "Default"
+        },
+        "opset": {
+          "title": "Opset",
+          "type": "integer"
+        },
+        "input": {
+          "$ref": "#/$defs/Tensor"
+        },
+        "output": {
+          "$ref": "#/$defs/Tensor"
+        }
+      },
+      "required": [
+        "architecture",
+        "parameters",
+        "initialized_from",
+        "teacher",
+        "files",
+        "default",
+        "opset",
+        "input",
+        "output"
+      ],
+      "title": "ModelEntry",
+      "type": "object"
+    },
+    "Tensor": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "shape": {
+          "items": {
+            "type": "integer"
+          },
+          "title": "Shape",
+          "type": "array"
+        },
+        "dtype": {
+          "const": "float32",
+          "title": "Dtype",
+          "type": "string"
+        },
+        "meaning": {
+          "title": "Meaning",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "shape",
+        "dtype",
+        "meaning"
+      ],
+      "title": "Tensor",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "release": {
+      "title": "Release",
+      "type": "string"
+    },
+    "distillery_version": {
+      "title": "Distillery Version",
+      "type": "string"
+    },
+    "created_at": {
+      "title": "Created At",
+      "type": "string"
+    },
+    "tested_runtimes": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "title": "Tested Runtimes",
+      "type": "object"
+    },
+    "model": {
+      "$ref": "#/$defs/ModelEntry"
+    },
+    "classes": {
+      "items": {
+        "$ref": "#/$defs/ClassEntry"
+      },
+      "minItems": 2,
+      "title": "Classes",
+      "type": "array"
+    },
+    "outputs": {
+      "description": "What each position of the output tensor means",
+      "items": {
+        "type": "string"
+      },
+      "title": "Outputs",
+      "type": "array"
+    },
+    "provenance": {
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "title": "Provenance",
+      "type": "object"
+    },
+    "files": {
+      "additionalProperties": {
+        "$ref": "#/$defs/FileEntry"
+      },
+      "title": "Files",
+      "type": "object"
+    }
+  },
+  "required": [
+    "schema_version",
+    "release",
+    "distillery_version",
+    "created_at",
+    "tested_runtimes",
+    "model",
+    "classes",
+    "outputs",
+    "provenance",
+    "files"
+  ],
+  "title": "Manifest",
+  "type": "object"
+}

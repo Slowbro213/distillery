@@ -1,0 +1,153 @@
+# Worldly Possessions: which of six objects is somebody holding up to the mirror?
+#
+#   python scripts/fetch_openimages.py index    --spec examples/possessions/openimages.yaml --out data/possessions
+#   python scripts/fetch_openimages.py download --spec examples/possessions/openimages.yaml --out data/possessions
+#   distillery run --config examples/possessions/config.yaml --release possessions-v1
+#
+# ANNOTATION.md, next to this file, defines the borderline cases.
+run: possessions
+output: ../../runs
+cache: ../../cache
+seed: 20261223
+
+# These IDs are a contract with the website. Never rename or reuse one.
+classes:
+  - id: mug
+    name: Mug
+    include: A drinking mug or cup with a handle
+    exclude: Glasses, bowls, travel bottles, paper cups, teapots
+    prompts:
+      - a photo of a mug
+      - a photo of a ceramic coffee mug with a handle
+      - a mug on a desk
+      - a hand holding a coffee mug
+  - id: cat
+    name: Cat
+    include: A living domestic cat
+    exclude: Dogs, wild cats, plush toys, drawings and statues
+    prompts:
+      - a photo of a cat
+      - a photo of a pet cat at home
+      - a close-up of a cat's face
+      - a cat lying down
+  - id: headphones
+    name: Headphones
+    include: Over-ear or on-ear headphones, worn or not
+    exclude: Earbuds, headbands, loose cables, microphones
+    prompts:
+      - a photo of headphones
+      - a photo of over-ear headphones
+      - a pair of headphones on a table
+      - a person wearing large headphones
+  - id: houseplant
+    name: Houseplant
+    include: A living plant in a pot or planter
+    exclude: Outdoor foliage, cut flowers in a vase, empty pots
+    prompts:
+      - a photo of a houseplant
+      - a photo of a potted plant indoors
+      - a small plant in a pot on a windowsill
+      - a succulent in a pot
+  - id: book
+    name: Book
+    include: A physical book, open or closed, or a few together
+    exclude: Notebooks, magazines, e-readers, whole library walls
+    prompts:
+      - a photo of a book
+      - a photo of a closed book with its cover showing
+      - an open book with printed pages
+      - a hand holding a book
+  - id: game_controller
+    name: Game controller
+    include: A handheld gamepad for a console or computer
+    exclude: TV remotes, mice, handheld consoles, arcade machines
+    prompts:
+      - a photo of a game controller
+      - a photo of a video game console gamepad
+      - a gamepad on a table
+      - hands holding a game controller
+
+# Things people will point a phone at that are none of the six. Used only while training.
+background_prompts:
+  - a photo of a landscape
+  - a photo of a mountain
+  - a photo of trees and foliage outdoors
+  - a photo of a building
+  - a photo of a street with cars
+  - a photo of a room with furniture
+  - a photo of a person
+  - a photo of a group of people
+  - a photo of food on a plate
+  - a photo of a dog
+  - a photo of a bird
+  - a photo of a wild animal
+  - a photo of a stuffed toy
+  - a photo of flowers
+  - a photo of a vase
+  - a photo of a drinking glass
+  - a photo of a bottle
+  - a photo of a bowl
+  - a photo of a teapot
+  - a photo of a laptop computer
+  - a photo of a computer keyboard
+  - a photo of a computer mouse
+  - a photo of a TV remote control
+  - a photo of a mobile phone
+  - a photo of a handheld game console
+  - a photo of a television
+  - a photo of a microphone
+  - a photo of earbuds
+  - a photo of a helmet
+  - a photo of a picture frame
+  - a photo of a magazine
+  - a photo of a handwritten notebook
+  - a photo of a clock
+  - a photo of a shoe
+  - a photo of a bicycle
+  - a photo of the sky
+  - a drawing or cartoon
+  - a blank wall
+  - a dark blurry photo
+
+data:
+  manifests: [../../data/possessions/manifest.csv]
+  # Written by `distillery review`. Evaluation uses it as soon as it exists.
+  annotations: ../../data/possessions/annotations.csv
+
+split:
+  policy: manifest  # Open Images' own train, validation and test photos
+  on_conflict: exclude  # a photographer in two splits stays only in the evaluation one
+
+teacher:
+  backend: siglip
+  model: google/siglip2-so400m-patch14-384
+  revision: e8e487298228002f3d8a82e0cd5c8ea9c567f57f
+  precision: float16  # on a GPU; a CPU always uses float32
+  batch_size: 16  # lower this first if memory runs out
+  shard_size: 256
+
+targets:
+  aggregate: mean
+  temperature: 1.0
+
+student:
+  model: mobilenetv4_conv_small.e2400_r224_in1k
+  revision: 331fb803779522b685cf942e15f914fb6741c1eb
+  resolution: 224
+
+train:
+  epochs: 30
+  batch_size: 128  # needs about 2 GB of GPU memory; halve it if that is too much
+  lr: 0.001
+  weight_decay: 0.05
+  warmup_epochs: 2
+  temperature: 2.0
+  augment: {min_crop: 0.7, flip: true, color: 0.25}
+
+students:
+  hard: {objective: hard}
+  distilled: {objective: distill}
+release: distilled
+
+decision: {rule: probability, max_unknown_accept: 0.10}
+export: {opset: 18, quantize: true, calibration_images: 256, max_quantized_drop: 0.01}

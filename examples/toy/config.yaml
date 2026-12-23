@@ -1,0 +1,26 @@
+# A complete offline run with stand-in models. It proves the pipeline, not model quality.
+#   python examples/toy/make_photos.py data/toy
+#   distillery run --config examples/toy/config.yaml
+run: toy
+output: ../../runs
+cache: ../../cache
+seed: 1
+device: cpu
+classes:
+  - {id: red, name: Red thing, include: The main object is red, prompts: [a photo of a red thing, something red]}
+  - {id: green, name: Green thing, include: The main object is green, prompts: [a photo of a green thing, something green]}
+  - {id: blue, name: Blue thing, include: The main object is blue, prompts: [a photo of a blue thing, something blue]}
+background_prompts: [a dull gray scene]
+data:
+  manifests: [../../data/toy/manifest.csv]
+  annotations: ../../data/toy/annotations.csv
+split: {policy: manifest}
+teacher: {backend: fake, model: color-matcher, revision: "1", batch_size: 8, shard_size: 32}
+student: {backend: tiny, model: tiny-cnn, pretrained: false, resolution: 32, mean: [0.5, 0.5, 0.5], std: [0.25, 0.25, 0.25]}
+train: {epochs: 12, batch_size: 16, lr: 0.01, warmup_epochs: 1, workers: 0, augment: {color: 0.05}}
+students:
+  hard: {objective: hard}
+  distilled: {objective: distill, background: logit}
+release: distilled
+decision: {max_unknown_accept: 0.1}
+export: {quantize: true, calibration_images: 32}

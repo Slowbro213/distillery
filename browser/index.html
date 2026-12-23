@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Distillery bundle check</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 1rem/1.5 system-ui, sans-serif; margin: 0 auto; max-width: 46rem; padding: 1.25rem; }
+  label, button { font: inherit; }
+  .actions { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; margin: 1rem 0; }
+  button, input[type=file]::file-selector-button { font: inherit; padding: .5rem .9rem; border: 1px solid; border-radius: 6px; background: none; color: inherit; cursor: pointer; }
+  canvas { width: 224px; max-width: 100%; border-radius: 6px; background: #8883; }
+  table { border-collapse: collapse; width: 100%; margin-top: 1rem; }
+  th, td { text-align: left; padding: .3rem .6rem .3rem 0; border-bottom: 1px solid #8885; font-variant-numeric: tabular-nums; }
+  .answer { font-size: 1.4rem; margin: .5rem 0; }
+  .wide { overflow-x: auto; }
+</style>
+<h1>Bundle check</h1>
+<p id="state" role="status">Loading the bundle…</p>
+<div class="actions">
+  <label>Choose a photo <input id="file" type="file" accept="image/*" disabled></label>
+  <button id="replay" disabled>Replay the fixtures</button>
+  <button id="speed" disabled>Measure speed</button>
+</div>
+<p>The photo stays on this device. Only the centred square is looked at.</p>
+<section id="result" hidden>
+  <p class="answer" id="answer"></p>
+  <canvas id="view" width="224" height="224" role="img" aria-label="The square the model saw"></canvas>
+  <div class="wide"><table id="scores"></table></div>
+</section>
+<div class="wide"><table id="log"></table></div>
+<script type="module" src="main.js"></script>
+</html>

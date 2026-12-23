@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Review labels</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 1rem/1.45 system-ui, sans-serif; margin: 0 auto; max-width: 64rem; padding: 1rem; }
+  main { display: grid; gap: 1.5rem; grid-template-columns: minmax(0, 1fr) 21rem; }
+  @media (max-width: 50rem) { main { grid-template-columns: 1fr; } }
+  img { width: 100%; max-height: 78vh; object-fit: contain; background: #8883; border-radius: 6px; }
+  button { font: inherit; display: block; width: 100%; text-align: left; padding: .5rem .7rem; margin: .35rem 0;
+    border: 1px solid #8888; border-radius: 6px; background: none; color: inherit; cursor: pointer; }
+  button:hover, button:focus-visible { border-color: currentColor; }
+  button.marked { border: 2px solid #2a8a7a; }
+  kbd { opacity: .7; margin-right: .6rem; }
+  small { opacity: .75; display: block; margin-left: 1.6rem; }
+</style>
+<h1>Review labels</h1>
+<p id="status" role="status"></p>
+<main>
+  <div><img id="photo" alt="Photo to review"></div>
+  <div>
+    <p id="question"></p>
+    <div id="choices"></div>
+    <button id="back"><kbd>Backspace</kbd>Previous photo</button>
+  </div>
+</main>
+<script>
+  const classes = __CLASSES__, blind = __BLIND__;
+  const $ = (id) => document.getElementById(id);
+  const nameOf = (id) => classes.find((c) => c.id === id)?.name ?? id;
+  let items = [], at = 0;
+
+  function show() {
+    const done = items.filter((x) => x.label).length;
+    $("status").textContent = `${done} of ${items.length} reviewed. Saved after every answer, so stop whenever you like.`;
+    const x = items[at];
+    if (!x) {
+      $("photo").hidden = true;
+      $("question").textContent = "That was the last one. Close this page and run `distillery evaluate`.";
+      $("choices").replaceChildren();
+      return;
+    }
+    $("photo").hidden = false;
+    $("photo").src = `photo/${at}`;
+    $("question").textContent = blind ? "What is the one prominent object?"
+      : `The teacher says: ${nameOf(x.teacher)}. Press Enter if that is right.`;
+    $("choices").replaceChildren(...classes.map((c, i) => {
+      const button = document.createElement("button"), key = document.createElement("kbd");
+      key.textContent = (i + 1) % 10;
+      button.append(key, c.name);
+      if (c.help) button.append(Object.assign(document.createElement("small"), { textContent: c.help }));
+      if (c.id === (x.label ?? (blind ? null : x.teacher))) button.className = "marked";
+      button.onclick = () => save(c.id);
+      return button;
+    }));
+    if (items[at + 1]) new Image().src = `photo/${at + 1}`;
+  }
+
+  let saving = false;
+  async function save(label) {
+    if (saving) return;
+    saving = true;
+    const x = items[at];
+    try {
+      const reply = await fetch("save", { method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ id: x.id, label }) });
+      if (!reply.ok) throw new Error(await reply.text());
+      x.label = label;
+      at++;
+      show();
+    } catch (error) {
+      $("status").textContent = `Not saved: ${error.message}. Is the review command still running?`;
+    } finally {
+      saving = false;
+    }
+  }
+
+  $("back").onclick = () => { if (at) { at--; show(); } };
+  addEventListener("keydown", (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+    if (e.key === "Backspace") { e.preventDefault(); $("back").click(); }
+    else if (e.key === "Enter" && !blind && items[at] && !e.target.closest("button")) save(items[at].teacher);
+    else if (/^[0-9]$/.test(e.key) && items[at] && classes[(+e.key + 9) % 10]) save(classes[(+e.key + 9) % 10].id);
+  });
+  (async () => {
+    items = await (await fetch("items")).json();
+    const next = items.findIndex((x) => !x.label);
+    at = next < 0 ? items.length : next;
+    show();
+  })();
+</script>
+</html>
