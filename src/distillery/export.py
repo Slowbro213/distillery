@@ -222,7 +222,7 @@ def export(cfg: Config, release: str | None = None, root: Path | str = "releases
             # a few levels out of 255. Decisions must match regardless.
             "tolerance": {
                 "python_float32": 0.002,
-                "python_int8": 0.35,
+                "python_int8": 0.6,  # as for browsers: processors differ in how they round int8 too
                 "browser_input_lossless": 0.0005,
                 "browser_input_lossy": 0.12,
                 "browser_logits_lossless": 0.01,

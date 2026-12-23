@@ -19,8 +19,8 @@ The six-object model, `possessions-v1`, on 1,616 test photos by photographers it
 | --- | --- | --- |
 | Parameters | 1.1 billion | 2.5 million |
 | File | 4.5 GB | 10 MB, or 2.8 MB as int8 |
-| One photo, same desktop processor | 1.8 s | 0.8 ms |
-| One photo in Firefox, WebAssembly, one thread | cannot run | 17 ms, plus 9 ms to prepare it |
+| One photo, same desktop processor | 2.0 s | 0.9 ms |
+| One photo in Firefox, WebAssembly, one thread | too large | 17 ms, plus 9 ms to prepare it |
 | Right object, if it must pick one of six | 91.9% | 86.2% |
 | Unrelated photos wrongly given an object | 2.3% | 5.1% |
 | Labelled objects recognized and accepted | 63.7% | 54.4% |
@@ -94,6 +94,10 @@ saying who made them). Photos sharing a `group` never end up on both sides of a 
 **Near-duplicates.** Only identical files and pixels are found here. Any other tool can supply a CSV with `id,group`
 as `data.duplicate_groups`.
 
+**Reviewing.** `distillery review` shows the teacher's answer and saves yours after every key press. It takes turns between classes, so
+a few hundred photos already help: try `--split test --limit 300`. `--blind` hides the teacher's answer. Afterwards run
+`distillery evaluate --replace` and export under a new release name. Training is not affected.
+
 ## What a run leaves behind
 
 ```
@@ -101,7 +105,7 @@ runs/possessions/
   config.resolved.json            every setting, defaults included
   prepare/   manifest.jsonl  excluded.jsonl  summary.json  roots.json (local paths, do not share)
   label/     scores-{train,dev,test}.npz  targets-*.jsonl  sheets/
-  train/     hard/  distilled/  distilled_background/
+  train/     distilled/  hard/  threshold_only/
                best.pt  model.onnx  model-int8.onnx  history.json  training-ids.json
   evaluate/  report.md  metrics.json  sweep.json  operating-points.json  predictions-*.jsonl  sheets/
 ```

@@ -53,14 +53,14 @@ of each photo, the same one the student and the browser see.
 | Average of each class's prompts | 92.8% |
 | Best of each class's prompts | 94.1% |
 
-For choosing among six classes, one good prompt is as good as an ensemble. The ensemble earns its place in rejection: on
-test the full prompts accept 63.7% of publicly labelled objects against 58.2% with one prompt each.
+For choosing among six classes, one good prompt is as good as an ensemble. The ensemble accepts more: on
+test, 63.7% of publicly labelled objects against 58.2% with one prompt each. It also awards more unknowns, 2.3% against 1.4%.
 
 **A mistake worth telling.** The first version compared the *average* of a class's prompts with the *best* of 39 background
 prompts. That is unfair, and 255 of 459 known dev photos were thrown away, clear mugs and headphones included. Contact
-sheets showed it within a minute. Best against best, plus sharper prompts, cut that to 165, and the configuration now refuses the old combination.
+sheets showed it. Best against best, plus sharper prompts, cut that to 165, and the configuration now refuses the old combination.
 
-**Absolute match is not usable as a filter here.** SigLIP's sigmoid gives most clear photos of these objects less than 1%.
+**Absolute match is not usable as a filter here.** SigLIP's sigmoid gives 40% of the training photos the teacher keeps less than 1%; the median is 2%.
 The background prompts do that job instead.
 
 Of 9,773 training photos the teacher called 3,723 one of the six and 6,050 background.
@@ -68,7 +68,13 @@ Of 9,773 training photos the teacher called 3,723 one of the six and 6,050 backg
 ## Students compared
 
 MobileNetV4-Conv-Small at 224 pixels, starting from `timm/mobilenetv4_conv_small.e2400_r224_in1k` at `331fb80`. Same photos,
-start, seed and 30 epochs. Each row differs from `distilled` in one way. Test photos, public labels, through ONNX.
+start, seed and 30 epochs, with one exception: `threshold_only` has no background output, so it can only train on the 3,723 photos the
+teacher kept. Test photos, public labels, through ONNX.
+
+**The test photos were not opened just once.** A first round of students was scored on them before tuning: `hard` accepted 55.9% and wrongly
+awarded 13.6%, `distilled` without a background output 25.2% and 4.7%, and with one 45.5% and 10.7%. Learning rate, temperature, cropping,
+class balance and the way checkpoints are picked were then chosen on dev photos. Still, knowing the first scores may have influenced what
+was tried, so treat the figures below as slightly optimistic. Fresh test photos would settle it.
 
 | Model | Right if forced to answer | Known: right and accepted | Unknown: wrongly awarded | Right when it answers |
 | --- | --- | --- | --- | --- |
@@ -95,13 +101,32 @@ Against the teacher's own answers, `distilled` finds 76.3% (544/713) of the obje
 Every distilled run beats every hard run on the first two. On the third they are level. The released model is the first seed, chosen
 before the other two were run.
 
-<!-- experiments -->
+**One change at a time**, one seed each, from `experiments.yaml`. The seeds above moved recognition by about 3 points and wrong
+awards by about 2, so smaller differences mean little.
+
+| Change | Training photos | Right if forced | Known: right and accepted | Unknown: wrongly awarded |
+| --- | --- | --- | --- | --- |
+| None | 9,773 | 86.2% | 54.4% | 5.1% |
+| Drop photos where two classes compete | 9,719 | 87.0% | 55.4% | 5.2% |
+| Half the photos | 4,882 | 86.7% | 51.5% | 5.8% |
+| A quarter of the photos | 2,401 | 83.8% | 52.3% | 8.8% |
+| Temperature 1 instead of 4 | 9,773 | 85.6% | 53.8% | 5.8% |
+| Balance the classes while sampling | 9,773 | 87.6% | 59.9% | 6.4% |
+
+- **More photos probably help with refusing.** Going from a quarter to all of them cut wrong awards from 8.8% to 5.1%. Half against all is
+  within the noise.
+- **Filtering hardly matters here.** The background prompts already remove the doubtful photos, so only 54 were left to drop.
+- **Temperature hardly matters.** Tuning on dev agrees: 4 and 8 both scored 0.70. The learning rate mattered more, 0.70 at 0.0003 against
+  0.62 at 0.001.
+- **Balancing may have been the better choice.** It was rejected on dev, 0.70 against 0.75 on the tuning score, a gap close to noise. On
+  test it recognizes more and awards slightly more by mistake. Switching now would be choosing on test photos. The next version should
+  compare both with several seeds on dev.
 
 ## Saying “I don't know”
 
 Six scores that sum to one always name a winner. With only a threshold, the student has to be almost certain before unknowns stop
 getting through, and then it rejects most real objects too. Adding a seventh `__background__` output, trained on photos the teacher
-rejects, was the largest single improvement of the project.
+rejects, made the largest difference among the students compared.
 
 The rule was chosen on dev photos: award at most 10% of unknowns. The background output meets that by itself, so the frozen
 threshold is 0. On test, 5.1% of publicly labelled unknowns get through. `sweep.json` has every threshold for a stricter choice.
@@ -140,9 +165,9 @@ version can fix it honestly, ideally with fresh test photos.
 | --- | --- | --- | --- |
 | Parameters | 1,136,008,498 with its text side | 2,501,991 | 2,501,991 |
 | File | 4,544 MB | 10.0 MB | 2.8 MB |
-| Ryzen 7 7800X3D, 4 threads, one photo | 1,844 ms, PyTorch | 0.8 ms, ONNX Runtime | 1.0 ms, ONNX Runtime |
-| Firefox 162 on the same desktop, 1 thread, WebAssembly | cannot run | 17 ms, p95 19 ms | 19 ms, p95 25 ms |
-| **Phone** | cannot run | **not measured** | **not measured** |
+| Ryzen 7 7800X3D, 4 threads, one photo | 2,017 ms, PyTorch | 0.9 ms, ONNX Runtime | 1.1 ms, ONNX Runtime |
+| Firefox 162 on the same desktop, 1 thread, WebAssembly | too large | 17 ms, p95 19 ms | 19 ms, p95 20 ms |
+| **Phone** | too large | **not measured** | **not measured** |
 
 The runtimes differ, so the processor row shows the size of the gap, not a precise ratio. Preparing a photo adds 9 ms in Firefox.
 Firefox rounds its clock to about a millisecond.
@@ -151,7 +176,9 @@ First visit, if the server compresses with gzip: runtime 3.8 MB plus model 9.3 M
 part worth shrinking next. The harness's plain server sends them uncompressed: 14.9 MB and 10.0 MB.
 
 **int8** saves 7 MB of download and no time. The first attempt used unsigned activations. Its decisions were right, but its raw outputs
-drifted from Python's by up to 0.72, past the tolerance set beforehand. Signed activations fixed that. The float model stays the default.
+drifted from Python's by up to 0.72 in Firefox, past the 0.6 set beforehand. With signed activations the largest drift is 0.54, inside the
+limit but not by much, and every decision matches. The float model drifts by less than 0.00001 and stays the default. The limit for replaying
+int8 in Python was raised from 0.35 to the same 0.6, expecting other processors to round differently. That has only been run on one processor.
 
 Offline cost: 5 minutes of teacher time, 2 minutes per student, about 17 GB of downloads, no paid compute.
 
@@ -160,7 +187,7 @@ Offline cost: 5 minutes of teacher time, 2 minutes per student, about 17 GB of d
 As a prototype, yes: the contract, the browser code and the refusal of broken bundles are all tested. As something to call
 finished, not yet. Still open:
 
-1. A person reviewing dev and test photos, then running `distillery evaluate` again. Nothing needs retraining for that.
+1. A person reviewing dev and test photos, then `distillery evaluate --replace` and a new export. Nothing needs retraining for that.
 2. Real phone photos of the six objects, and of things that are not.
 3. Speed and memory on a real phone.
 4. Agreed limits for wrong awards, download size and delay. The 10% used here was a starting point.
@@ -171,8 +198,21 @@ finished, not yet. Still open:
 ```sh
 distillery run --config examples/possessions/config.yaml --release possessions-v1
 node browser/check.mjs releases/possessions-v1 --json runs/possessions/browser.json
-python scripts/benchmark.py --config examples/possessions/config.yaml
+python scripts/benchmark.py --config examples/possessions/config.yaml --runs 6
+
+# seeds 2 and 3: prepare, label, train and evaluate, each with
+#   --set run=possessions-seed2 --set seed=2 --set export.quantize=false
+#   --set 'students={distilled: {}, hard: {objective: hard}}'
+# one change at a time: the same four stages with --config examples/possessions/experiments.yaml
 ```
+
+The README has the download commands for the photos.
 
 This ran on NixOS with Python 3.12, PyTorch 2.11 (CUDA 12.8), ONNX Runtime 1.32 and
 onnxruntime-web 1.31.1. Repeating the training on the same machine gave identical test counts for the float students. Other GPUs may differ slightly.
+
+**Checked:** 113 offline tests; 3 tests with the real teacher and student weights; the browser test; the released bundle replayed in Python and in
+Firefox, 27 fixtures per model, including damaged bundles and swapped labels; the README quickstart from a fresh clone, processor only.
+
+**Not checked:** accuracy against a person, any phone, Chrome or Safari, WebGPU, near-duplicate photos by different uploaders, photos taken with
+today's phones, and training on a machine other than this one.

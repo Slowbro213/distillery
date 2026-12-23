@@ -38,7 +38,7 @@
     const x = items[at];
     if (!x) {
       $("photo").hidden = true;
-      $("question").textContent = "That was the last one. Close this page and run `distillery evaluate`.";
+      $("question").textContent = "That was the last one. Close this page and run `distillery evaluate --replace` with the same --config.";
       $("choices").replaceChildren();
       return;
     }

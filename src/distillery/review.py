@@ -22,7 +22,8 @@ PAGE = Path(__file__).with_name("review.html")
 
 
 def queue(cfg: Config, splits: list[str], limit: int | None) -> list[dict]:
-    """Test and dev photos in a fixed mixed order, so stopping early still leaves a fair sample."""
+    """A fixed order that takes turns between the teacher's answers, so stopping early leaves every class covered.
+    It is a balanced sample, not a picture of how often each answer occurs."""
     said = {}
     for s in splits:
         path = cfg.run_dir / "label" / f"targets-{s}.jsonl"

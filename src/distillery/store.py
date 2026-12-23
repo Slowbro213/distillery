@@ -89,13 +89,14 @@ class Stage:
             )
             raise DistilleryError(
                 f"{self.dir} already holds a finished result made with different {', '.join(changed)}.\n"
-                f"Choose a new `run` name, or pass --replace to set the old result aside."
+                "Choose a new `run` name, or set the old result aside with "
+                f"`distillery {self.name.split('/')[0]} --replace`."
             )
         gone = [n for n, d in old["outputs"].items() if not (self.dir / n).exists() or file_digest(self.dir / n) != d]
         if gone:
             raise DistilleryError(
                 f"{self.dir}: finished, but these files changed since: {', '.join(gone)}.\n"
-                "Pass --replace to rebuild it."
+                f"Rebuild it with `distillery {self.name.split('/')[0]} --replace`."
             )
         return True
 

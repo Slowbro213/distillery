@@ -208,7 +208,7 @@ def fit(
         state = torch.load(last, map_location="cpu", weights_only=True)
         if state["outputs"] != outputs or state["fingerprint"] != fingerprint:
             raise DistilleryError(
-                f"{last} belongs to another configuration or class order. Pass --replace to start over."
+                f"{last} belongs to another configuration or class order. Start over with `distillery train --replace`."
             )
         model.load_state_dict(state["model"])
         opt.load_state_dict(state["optimizer"])
