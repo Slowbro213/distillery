@@ -114,7 +114,7 @@ def test_consistently_swapped_labels_are_caught_by_the_fixtures(copy):
 
     rewrite(copy, "manifest.json", manifest)
     Bundle(copy)
-    with pytest.raises(InvalidBundle, match="expected .red."):
+    with pytest.raises(InvalidBundle, match=r"expected .red."):
         validate(copy, log=quiet)
 
 
@@ -173,3 +173,14 @@ def test_bundle_reader_needs_no_training_libraries():
     )
     assert subprocess.run([sys.executable, "-c", code]).returncode == 0
     assert np
+
+
+def test_stress_test_separates_hopeless_photos_from_hard_ones(finished):
+    stress = json.loads((finished.cfg.run_dir / "evaluate/metrics.json").read_text())["stress"]
+    assert stress["as taken"]["still_right"]["value"] == 1.0
+    assert {k for k, v in stress.items() if v["only_unknown_is_right"]} == {
+        "covered lens (3%)",
+        "blurred beyond recognition",
+        "blank wall",
+    }
+    assert "## Stress test" in (finished.cfg.run_dir / "evaluate/report.md").read_text()

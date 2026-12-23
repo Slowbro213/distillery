@@ -114,6 +114,34 @@ def render(cfg: Config, report: dict, sweep: list[dict], labelled: dict, trained
         "",
     ]
     out += [
+        "## Stress test",
+        "",
+        f"Test photos `{name}` gets right as taken, by the teacher's label, damaged and asked again. "
+        "For the last three, `unknown` is the only right answer.",
+        "",
+        table(
+            ["Photo", "Still right", "Says unknown", "Awards the wrong thing"],
+            [
+                [
+                    k,
+                    "should not be" if v["only_unknown_is_right"] else pct(v["still_right"]),
+                    pct(v["unknown"]),
+                    pct(
+                        {
+                            **v["other_class"],
+                            "value": (v["other_class"]["hits"] + v["still_right"]["hits"]) / v["still_right"]["of"],
+                            "hits": v["other_class"]["hits"] + v["still_right"]["hits"],
+                        }
+                    )
+                    if v["only_unknown_is_right"] and v["still_right"]["of"]
+                    else pct(v["other_class"]),
+                ]
+                for k, v in report["stress"].items()
+            ],
+        ),
+        "",
+    ]
+    out += [
         "## Size and speed",
         "",
         "Measured on the machine that ran the evaluation, one photo at a time, "

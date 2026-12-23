@@ -237,7 +237,7 @@ def export(cfg: Config, release: str | None = None, root: Path | str = "releases
         "run": cfg.run,
         "released_student": name,
         "dataset_fingerprint": prepared["dataset_fingerprint"],
-        **{k: report[k] for k in ("evidence", "threshold_labels", "quantization", "readiness", "dataset")},
+        **{k: report[k] for k in ("evidence", "threshold_labels", "quantization", "stress", "readiness", "dataset")},
         "models": {k: v for k, v in report["models"].items()},
     }
     write_json(work / "metrics.json", metrics)

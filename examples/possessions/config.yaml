@@ -153,20 +153,24 @@ student:
   revision: 331fb803779522b685cf942e15f914fb6741c1eb
   resolution: 224
 
+# Chosen on dev photos. docs/report.md lists what was tried.
 train:
+  objective: distill
+  temperature: 4.0
+  background: logit  # a seventh output for "none of these", documented in the bundle
   epochs: 30
-  batch_size: 128  # needs about 2 GB of GPU memory; halve it if that is too much
-  lr: 0.001
+  batch_size: 128  # peaks near 1.3 GB of GPU memory, plus 2 GB if the photos fit there too
+  lr: 0.0003
   weight_decay: 0.05
   warmup_epochs: 2
-  temperature: 2.0
-  augment: {min_crop: 0.7, flip: true, color: 0.25}
+  balance: false
+  augment: {min_crop: 0.5, flip: true, color: 0.3}
 
+# Each differs from `distilled` in one way.
 students:
+  distilled: {}
   hard: {objective: hard}
-  distilled: {objective: distill}
-  # Same, plus a seventh output trained on background photos. Documented in the bundle if released.
-  distilled_background: {objective: distill, background: logit}
+  threshold_only: {background: none}  # no background output, only a score threshold
 release: distilled
 
 decision: {rule: probability, max_unknown_accept: 0.10}

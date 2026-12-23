@@ -23,13 +23,13 @@ from .errors import DistilleryError
 from .images import open_image, to_input
 from .label import contact_sheet, load_scores, references
 from .prepare import AMBIGUOUS, load_manifest
-from .store import Stage, file_digest, read_json, require, write_json, write_text
+from .store import Stage, digest, file_digest, read_json, require, write_json, write_text
 from .student import run, session
 from .targets import BACKGROUND_ROW, build, sigmoid, softmax
 
 KINDS = {
     "review": "Labels given by a person in `distillery review`",
-    "public": "Labels published with the dataset",
+    "public": "Labels published with the dataset, which may name something other than the one prominent object",
     "teacher": "Agreement with the teacher, not accuracy",
 }
 
@@ -80,6 +80,64 @@ def tuning_labels(sets: dict, rows: list[dict], reviewed_ambiguous: set[str]) ->
             if r["id"] in sets[kind]:
                 out[r["id"]] = (sets[kind][r["id"]], kind)
                 break
+    return out
+
+
+def stress_variants() -> dict:
+    """What a phone does to a photo. True means there is nothing left to recognize, so only unknown is right."""
+    from PIL import Image, ImageEnhance, ImageFilter
+
+    def blur(share):
+        return lambda im: im.filter(ImageFilter.GaussianBlur(min(im.size) * share))
+
+    def far(im):  # the object at a third of the size, on the photo's average colour
+        out = Image.new("RGB", im.size, im.resize((1, 1), Image.Resampling.BOX).getpixel((0, 0)))
+        small = im.resize((max(1, im.width // 3), max(1, im.height // 3)))
+        out.paste(small, ((im.width - small.width) // 2, (im.height - small.height) // 2))
+        return out
+
+    return {
+        "as taken": (False, lambda im: im),
+        "dim light (25%)": (False, lambda im: ImageEnhance.Brightness(im).enhance(0.25)),
+        "slightly out of focus": (False, blur(0.01)),
+        "on its side": (False, lambda im: im.transpose(Image.Transpose.ROTATE_90)),
+        "upside down": (False, lambda im: im.transpose(Image.Transpose.ROTATE_180)),
+        "held far away": (False, far),
+        "covered lens (3%)": (True, lambda im: ImageEnhance.Brightness(im).enhance(0.03)),
+        "blurred beyond recognition": (True, blur(0.15)),
+        "blank wall": (True, lambda im: im.resize((1, 1), Image.Resampling.BOX).resize((256, 256))),
+    }
+
+
+def stress(cfg: Config, path, outputs: list[str], rows: list[dict], threshold: float, limit: int = 120) -> dict:
+    """Damages test photos the student gets right as taken, by the teacher's label, and asks again."""
+    labels = {}
+    for line in (cfg.run_dir / "label" / "targets-test.jsonl").read_text().splitlines():
+        t = json.loads(line)
+        if t["status"] == "keep":
+            labels[t["id"]] = t["top"]
+    known = sorted((r for r in rows if r["id"] in labels), key=lambda r: digest([cfg.seed, "stress", r["id"]]))
+    by_class = {c: [r for r in known if labels[r["id"]] == c][: -(-limit // len(cfg.class_ids))] for c in cfg.class_ids}
+    chosen = [r for group in by_class.values() for r in group]
+    size, out = (cfg.student.resolution, cfg.student.mean, cfg.student.std), {}
+    images = [open_image(r["file"], cfg.data.max_pixels) for r in chosen]
+    right = None
+    for name, (hopeless, change) in stress_variants().items():
+        with ThreadPoolExecutor(min(12, os.cpu_count() or 4)) as pool:
+            inputs = list(pool.map(lambda im, f=change: to_input(f(im), *size), images))
+        a = student_answers(cfg, path, outputs, inputs)
+        said = [
+            t if s >= threshold and not v else UNKNOWN for t, s, v in zip(a["top"], a["score"], a["veto"], strict=True)
+        ]
+        if right is None:
+            right = [s == labels[r["id"]] for s, r in zip(said, chosen, strict=True)]
+        kept = [(s, labels[r["id"]]) for s, r, ok in zip(said, chosen, right, strict=True) if ok]
+        out[name] = {
+            "only_unknown_is_right": hopeless,
+            "still_right": metrics.rate(sum(s == want for s, want in kept), len(kept)),
+            "unknown": metrics.rate(sum(s == UNKNOWN for s, _ in kept), len(kept)),
+            "other_class": metrics.rate(sum(s not in (UNKNOWN, want) for s, want in kept), len(kept)),
+        }
     return out
 
 
@@ -201,6 +259,9 @@ def evaluate(cfg: Config, replace: bool = False, log=print) -> dict:
                 }
     report["models"]["teacher"]["parameters"] = labelled["summary"]["teacher"].get("parameters")
     report["quantization"] = promote(cfg, report)
+    released = trained[cfg.released]["summary"]["outputs"], rows["test"], tuning[cfg.released]["threshold"]
+    report["stress"] = stress(cfg, cfg.run_dir / "train" / cfg.released / "model.onnx", *released)
+    log("evaluate: finished the stress test")
     report["mistakes"] = mistakes(cfg, rows["test"], sets["test"], answers["test"], tuning)
     report["readiness"] = readiness(cfg, report)
     write_json(out / "sweep.json", sweeps)

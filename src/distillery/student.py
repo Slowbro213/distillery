@@ -119,7 +119,7 @@ def quantize_onnx(source: Path, target: Path, inputs: list[np.ndarray]) -> None:
             Reader(),
             quant_format=QuantFormat.QDQ,
             per_channel=True,
-            activation_type=QuantType.QUInt8,
+            activation_type=QuantType.QInt8,  # unsigned activations round differently in browsers
             weight_type=QuantType.QInt8,
         )
     finally:

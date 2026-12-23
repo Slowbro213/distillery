@@ -1,18 +1,16 @@
 # One change at a time, on the same photos, split and training budget as config.yaml.
-#   distillery run --config examples/possessions/experiments.yaml
+#   distillery run --config examples/possessions/experiments.yaml --release possessions-experiments
 # The teacher's work is reused from the cache. Compare the students in evaluate/report.md.
 extends: config.yaml
 run: possessions-experiments
-targets: {min_margin: 0.5}  # drops photos where two classes compete; `no_filter` keeps them
-train: {objective: distill, background: logit, temperature: 2.0}
+targets: {min_margin: 0.5}  # only `filtered` applies this
+train: {use_filter: false}
 students:
   baseline: {}
-  hard_labels: {objective: hard}
-  no_filter: {use_filter: false}
+  filtered: {use_filter: true}  # drops photos where two classes compete
   half_the_photos: {train_fraction: 0.5}
   quarter_of_the_photos: {train_fraction: 0.25}
   temperature_1: {temperature: 1.0}
-  temperature_4: {temperature: 4.0}
-  no_balancing: {balance: false}
+  balanced: {balance: true}
 release: baseline
 export: {quantize: false}

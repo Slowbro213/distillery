@@ -58,7 +58,7 @@ def test_extends_overrides_and_keeps_paths_relative_to_each_file(ws):
     (ws.root / "sub" / "c.yaml").write_text("extends: ../config.yaml\nrun: second\ntrain: {epochs: 7}\n")
     cfg = load_config(ws.root / "sub" / "c.yaml", ["train.lr=0.5"])
     assert (cfg.run, cfg.train.epochs, cfg.train.lr, cfg.train.batch_size) == ("second", 7, 0.5, 16)
-    assert cfg.output == ws.root / "runs" and list(cfg.recipes) == ["hard", "distilled"]
+    assert cfg.output == ws.root / "runs" and sorted(cfg.recipes) == ["distilled", "hard"]
     (ws.root / "sub" / "c.yaml").write_text("extends: ../config.yaml\nstudents: {slow: {lr: 0.0001}}\n")
     cfg = load_config(ws.root / "sub" / "c.yaml")
     assert list(cfg.recipes) == ["slow"] and cfg.released == "slow"
