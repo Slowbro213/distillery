@@ -113,6 +113,8 @@ def command(a: argparse.Namespace) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(line_buffering=True)  # progress shows up in log files too
     try:
         command(parser().parse_args(argv))
     except DistilleryError as e:

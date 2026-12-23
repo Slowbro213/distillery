@@ -137,8 +137,16 @@ class Fixture(Strict):
     expected: dict[str, Expected]
 
 
+class DecisionCase(Strict):
+    about: str
+    logits: list[float]
+    decision: str
+    reason: Literal["tie", "background", "below_threshold"] | None
+
+
 class Fixtures(Strict):
     schema_version: Literal[1]
+    decisions: list[DecisionCase] = Field(description="Exact inputs to the decision rule, around its threshold")
     tolerance: dict[str, float]
     fixtures: list[Fixture] = Field(min_length=1)
 
@@ -248,7 +256,12 @@ def validate(root: Path | str, log=print) -> dict:
     """Check structure and digests, then replay every fixture with every included model."""
     worst: dict[str, float] = {}
     first = Bundle(root)
-    count = 0
+    count, d = 0, first.decision
+    for case in first.fixtures.decisions:
+        got = decide(case.logits, d.outputs, d.rule, d.threshold, d.temperature)
+        if (got["decision"], got["reason"]) != (case.decision, case.reason):
+            raise InvalidBundle(f"decision rule, {case.about}: got {got['decision']!r}, expected {case.decision!r}")
+        count += 1
     for precision in first.manifest.model.files:
         b = Bundle(root, precision)
         limit = b.fixtures.tolerance[f"python_{precision}"]

@@ -82,7 +82,7 @@ class TeacherSpec(Strict):
 
 
 class TargetSpec(Strict):
-    aggregate: Literal["mean", "max", "first"] = "mean"
+    aggregate: Literal["mean", "max", "first"] = "max"
     temperature: float = Field(1.0, gt=0, description="Divides teacher logits for the stored distribution")
     min_match: Fraction = Field(0.0, description="Lowest sigmoid match probability to keep")
     min_margin: Fraction = Field(0.0, description="Lowest gap between the top two class probabilities")
@@ -188,6 +188,10 @@ class Config(Strict):
         for name in self.students:
             if not ID.match(name):
                 raise ValueError(f"students: {name!r} must be lowercase letters, digits and underscores")
+        if self.background_prompts and self.targets.aggregate != "max":
+            # The best of many background prompts would beat the average of a few class prompts,
+            # and discard clear photos of known objects.
+            raise ValueError("targets.aggregate must be max when there are background_prompts")
         recipes = self.recipes  # also validates every variation
         if self.release and self.release not in recipes:
             raise ValueError(f"release: {self.release!r} is not one of {', '.join(recipes)}")
@@ -282,7 +286,13 @@ def _read(path: Path, seen: tuple[Path, ...] = ()) -> dict:
                 else os.path.normpath(path.parent / v)
             )
     parent = raw.pop("extends", None)
-    return _merge(_read(path.parent / parent, (*seen, path)), raw) if parent else raw
+    if not parent:
+        return raw
+    base = _read(path.parent / parent, (*seen, path))
+    if "students" in raw:  # a new comparison, not three more entries in the old one
+        base.pop("students", None)
+        base.pop("release", None)
+    return _merge(base, raw)
 
 
 def load_config(path: Path | str, overrides: list[str] | None = None) -> Config:

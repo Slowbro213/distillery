@@ -35,7 +35,7 @@ def write_json(path: Path, value) -> None:
 def write_text(path: Path, text: str) -> None:
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(path.name + ".tmp")
+    tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")  # two commands may share a run
     tmp.write_text(text, encoding="utf-8")
     os.replace(tmp, path)
 

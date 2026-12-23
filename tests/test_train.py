@@ -8,7 +8,7 @@ from distillery.config import BACKGROUND, StudentSpec
 from distillery.errors import DistilleryError
 from distillery.label import label, load_scores
 from distillery.prepare import load_manifest, prepare
-from distillery.train import augment, distill_loss, train, training_set
+from distillery.train import augment, dev_set, distill_loss, right_at_limit, train, training_set
 
 torch = pytest.importorskip("torch")
 
@@ -134,3 +134,21 @@ def test_background_is_documented_as_an_extra_output(finished):
     receipt = json.loads((finished.cfg.run_dir / "train/distilled/stage.json").read_text())
     assert receipt["summary"]["outputs"] == ["red", "green", "blue", BACKGROUND]
     assert receipt["environment"]["packages"]["torch"] and receipt["summary"]["parameters"] > 0
+
+
+def test_checkpoint_goal_counts_known_objects_kept_within_the_limit():
+    raw = np.array([[5.0, 0], [4, 0], [0, 5], [3, 0], [1, 0]])  # two reds, a green, two background photos
+    truth = np.array([0, 0, 1, -1, -1])
+    assert right_at_limit(raw, truth, ["red", "green"], "probability", 0.0) == 1.0
+    assert right_at_limit(raw[:, ::-1], truth, ["red", "green"], "probability", 0.0) == 0.0
+    raw[4] = [4.5, 0]  # now a background photo beats one red
+    assert right_at_limit(raw, truth, ["red", "green"], "probability", 0.0) == 0.75
+    assert right_at_limit(raw[:3], truth[:3], ["red", "green"], "probability", 0.0) is None
+
+
+def test_dev_photos_always_include_background(ws):
+    cfg = ready(ws)
+    rows = [r for r in load_manifest(cfg) if r["split"] == "dev"]
+    for name, own in (("hard", -1), ("distilled", 3)):
+        d = dev_set(cfg, cfg.recipes[name], rows, load_scores(cfg, "dev", rows))
+        assert (d["truth"] == -1).sum() > 0 and set(d["hard"][d["truth"] == -1]) == {own}

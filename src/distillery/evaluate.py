@@ -169,10 +169,11 @@ def evaluate(cfg: Config, replace: bool = False, log=print) -> dict:
     for name in answers["dev"]:
         a = answers["dev"][name]
         rule = "match" if name.startswith("teacher") else cfg.decision.rule
-        sweeps[name] = metrics.sweep(truth, [a["top"][i] for i in pick], a["score"][pick], a["veto"][pick])
-        chosen = metrics.pick_threshold(sweeps[name], cfg.decision.max_unknown_accept)
+        evidence = (truth, [a["top"][i] for i in pick], a["score"][pick], a["veto"][pick])
+        chosen = metrics.pick_threshold(*evidence, cfg.decision.max_unknown_accept)
         if cfg.decision.threshold is not None and rule != "match":
             chosen = {"threshold": cfg.decision.threshold, "met": None, "why": "Set by hand in the configuration."}
+        sweeps[name] = metrics.sweep(*evidence, sorted({*metrics.THRESHOLDS, chosen["threshold"]}))
         tuning[name] = {"rule": rule, **chosen}
         m = report["models"][name] = {"operating_point": tuning[name], "dev": {}, "test": {}}
         for s in ("dev", "test"):

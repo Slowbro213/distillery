@@ -21,6 +21,8 @@ classes:
       - a photo of a ceramic coffee mug with a handle
       - a mug on a desk
       - a hand holding a coffee mug
+      - a photo of a cup of coffee in a mug
+      - a photo of a tea cup with a handle
   - id: cat
     name: Cat
     include: A living domestic cat
@@ -39,6 +41,7 @@ classes:
       - a photo of over-ear headphones
       - a pair of headphones on a table
       - a person wearing large headphones
+      - a close-up of headphones
   - id: houseplant
     name: Houseplant
     include: A living plant in a pot or planter
@@ -48,6 +51,8 @@ classes:
       - a photo of a potted plant indoors
       - a small plant in a pot on a windowsill
       - a succulent in a pot
+      - a flowering plant in a pot
+      - a photo of plants in flower pots
   - id: book
     name: Book
     include: A physical book, open or closed, or a few together
@@ -57,6 +62,9 @@ classes:
       - a photo of a closed book with its cover showing
       - an open book with printed pages
       - a hand holding a book
+      - a stack of books
+      - a photo of an old book
+      - a person reading a book
   - id: game_controller
     name: Game controller
     include: A handheld gamepad for a console or computer
@@ -66,12 +74,13 @@ classes:
       - a photo of a video game console gamepad
       - a gamepad on a table
       - hands holding a game controller
+      - a close-up of an Xbox or PlayStation controller
 
 # Things people will point a phone at that are none of the six. Used only while training.
 background_prompts:
   - a photo of a landscape
   - a photo of a mountain
-  - a photo of trees and foliage outdoors
+  - trees and bushes in a garden or forest
   - a photo of a building
   - a photo of a street with cars
   - a photo of a room with furniture
@@ -82,8 +91,8 @@ background_prompts:
   - a photo of a bird
   - a photo of a wild animal
   - a photo of a stuffed toy
-  - a photo of flowers
-  - a photo of a vase
+  - a bouquet of cut flowers
+  - an empty vase
   - a photo of a drinking glass
   - a photo of a bottle
   - a photo of a bowl
@@ -99,7 +108,7 @@ background_prompts:
   - a photo of earbuds
   - a photo of a helmet
   - a photo of a picture frame
-  - a photo of a magazine
+  - a glossy magazine cover
   - a photo of a handwritten notebook
   - a photo of a clock
   - a photo of a shoe
@@ -108,6 +117,15 @@ background_prompts:
   - a drawing or cartoon
   - a blank wall
   - a dark blurry photo
+  - a close-up of a flower growing outdoors
+  - library shelves full of books
+  - a photo of a document or a sign with text
+  - a photo of a camera
+  - a photo of a chair
+  - a photo of a musical instrument
+  - a photo of computer hardware or a circuit board
+  - a photo of a coffee machine
+  - a painting or statue
 
 data:
   manifests: [../../data/possessions/manifest.csv]
@@ -127,7 +145,7 @@ teacher:
   shard_size: 256
 
 targets:
-  aggregate: mean
+  aggregate: max  # best prompt of each class against the best background prompt
   temperature: 1.0
 
 student:
@@ -147,7 +165,14 @@ train:
 students:
   hard: {objective: hard}
   distilled: {objective: distill}
+  # Same, plus a seventh output trained on background photos. Documented in the bundle if released.
+  distilled_background: {objective: distill, background: logit}
 release: distilled
 
 decision: {rule: probability, max_unknown_accept: 0.10}
-export: {opset: 18, quantize: true, calibration_images: 256, max_quantized_drop: 0.01}
+export:
+  opset: 18
+  quantize: true  # shipped only if it loses at most this much on dev
+  max_quantized_drop: 0.01
+  calibration_images: 256
+  fixtures: [fixtures.csv]  # credited test photos that travel with the bundle, none showing people

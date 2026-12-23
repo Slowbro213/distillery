@@ -37,6 +37,7 @@ def test_examples_are_valid_apart_from_undownloaded_photos():
         (lambda r: r.update(release=""), "name the student"),
         (lambda r: r["students"].update(bad={"objective": "magic"}), "objective"),
         (lambda r: r.update(background_prompts=[]), "needs background_prompts"),
+        (lambda r: r.update(targets={"aggregate": "mean"}), "must be max"),
     ],
 )
 def test_mistakes_are_explained(ws, change, message):
@@ -57,4 +58,7 @@ def test_extends_overrides_and_keeps_paths_relative_to_each_file(ws):
     (ws.root / "sub" / "c.yaml").write_text("extends: ../config.yaml\nrun: second\ntrain: {epochs: 7}\n")
     cfg = load_config(ws.root / "sub" / "c.yaml", ["train.lr=0.5"])
     assert (cfg.run, cfg.train.epochs, cfg.train.lr, cfg.train.batch_size) == ("second", 7, 0.5, 16)
-    assert cfg.output == ws.root / "runs"
+    assert cfg.output == ws.root / "runs" and list(cfg.recipes) == ["hard", "distilled"]
+    (ws.root / "sub" / "c.yaml").write_text("extends: ../config.yaml\nstudents: {slow: {lr: 0.0001}}\n")
+    cfg = load_config(ws.root / "sub" / "c.yaml")
+    assert list(cfg.recipes) == ["slow"] and cfg.released == "slow"

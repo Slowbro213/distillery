@@ -114,7 +114,7 @@ def test_consistently_swapped_labels_are_caught_by_the_fixtures(copy):
 
     rewrite(copy, "manifest.json", manifest)
     Bundle(copy)
-    with pytest.raises(InvalidBundle, match="decided"):
+    with pytest.raises(InvalidBundle, match="expected .red."):
         validate(copy, log=quiet)
 
 

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import math
 import os
 import time
@@ -14,14 +13,16 @@ import numpy as np
 from PIL import Image
 
 from .config import BACKGROUND, Config, TrainSpec
+from .decision import score
 from .errors import DistilleryError
 from .images import center_square, open_image, to_input
 from .label import device_for, load_scores
+from .metrics import lowest_threshold
 from .prepare import load_manifest
 from .store import Stage, digest, file_digest, read_json, require, write_json
 from .student import build as build_student
 from .student import export_onnx, parameters, quantize_onnx, run, session
-from .targets import BACKGROUND_ROW, KEEP
+from .targets import BACKGROUND_ROW, KEEP, softmax
 from .targets import build as build_targets
 from .teacher import VIEW
 
@@ -73,6 +74,33 @@ def training_set(cfg: Config, recipe: TrainSpec, rows: list[dict], raw: np.ndarr
     if with_bg:
         z = np.concatenate([z, t["background_logit"][:, None] / cfg.targets.temperature], 1)
     return {"pick": pick, "z": z[pick].astype(np.float32), "hard": z[pick].argmax(1)}
+
+
+def dev_set(cfg: Config, recipe: TrainSpec, rows: list[dict], raw: np.ndarray) -> dict:
+    """Dev photos the teacher is clear about. Background is always included, to measure rejection."""
+    t = build_targets(raw, [r["id"] for r in rows], cfg)
+    pick = np.array([i for i, s in enumerate(t["status"]) if s in (KEEP, BACKGROUND_ROW)], int)
+    background = np.array([t["status"][i] == BACKGROUND_ROW for i in pick], bool)
+    z = t["class_logits"] / cfg.targets.temperature
+    if recipe.background == "logit":
+        z = np.concatenate([z, t["background_logit"][:, None] / cfg.targets.temperature], 1)
+    truth = np.where(background, -1, t["top"][pick])
+    hard = np.where(background, len(cfg.class_ids) if recipe.background == "logit" else -1, t["top"][pick])
+    return {"pick": pick, "z": z[pick].astype(np.float32), "hard": hard, "truth": truth}
+
+
+def right_at_limit(raw: np.ndarray, truth: np.ndarray, outputs: list[str], rule: str, limit: float) -> float | None:
+    """What a release is for, measured on dev photos with the teacher's labels: the share of known objects
+    recognized and accepted, averaged over classes, while at most `limit` of background photos are awarded
+    anything. `truth` is a class index, or -1 for background. None if there is no background to reject."""
+    known, unknown = truth >= 0, truth < 0
+    if not unknown.any():
+        return None
+    p = softmax(raw)
+    top, s = score(p, outputs, rule)
+    veto = np.array([outputs[k] == BACKGROUND for k in p.argmax(1)])
+    ok = ~veto & (s >= lowest_threshold(s[unknown & ~veto], int(unknown.sum()), limit))
+    return float(np.mean([(ok & (top == truth))[truth == c].mean() for c in np.unique(truth[known])]))
 
 
 def distill_loss(student, teacher, hard, objective: str, temperature: float, hard_weight: float):
@@ -194,8 +222,14 @@ def fit(
     if device == "cuda":
         torch.cuda.reset_peak_memory_stats()
 
-    dev_x, dev_hard = data["dev_views"], torch.from_numpy(data["dev_hard"])
-    dev_z = torch.from_numpy(data["dev_z"])
+    dev_x, dev_z = data["dev_views"], torch.from_numpy(data["dev_z"])
+    # Photos this student has no output for (background, without a background output) only count for rejection.
+    dev_hard, dev_truth = torch.from_numpy(data["dev_hard"]), data["dev_truth"]
+    seen = dev_hard >= 0
+    store = torch.from_numpy(np.array(data["views"][np.sort(data["pick"])]))
+    where = torch.from_numpy(np.argsort(np.argsort(data["pick"])))
+    if device == "cuda" and store.nbytes * 2 < torch.cuda.mem_get_info()[0]:
+        store = store.to(device)  # copying photos to the GPU every step is slower than training on them
     for epoch in range(start, recipe.epochs):
         t0 = time.time()
         order = (
@@ -207,8 +241,7 @@ def fit(
         loss_sum = 0.0
         for s in range(steps):
             idx = order[s * batch : (s + 1) * batch]
-            x = torch.from_numpy(np.stack([data["views"][data["pick"][i]] for i in idx.tolist()]))
-            x = x.to(device, non_blocking=True).permute(0, 3, 1, 2)
+            x = store[where[idx].to(store.device)].to(device).permute(0, 3, 1, 2)
             x = (augment(x, recipe.augment, size, g) - mean) / std
             with torch.autocast("cuda", torch.bfloat16, enabled=amp):
                 out = model(x.contiguous(memory_format=torch.channels_last))
@@ -237,20 +270,22 @@ def fit(
         out = torch.cat(found)
         right = out.argmax(1) == dev_hard
         by_class = [right[dev_hard == c].float().mean().item() for c in range(len(outputs)) if (dev_hard == c).any()]
+        goal = right_at_limit(out.numpy(), dev_truth, outputs, cfg.decision.rule, cfg.decision.max_unknown_accept)
         seconds += time.time() - t0
         row = {
             "epoch": epoch + 1,
             "train_loss": round(loss_sum / steps, 5),
             # The same yardstick for every objective, so curves can be compared.
-            "dev_cross_entropy": round(F.cross_entropy(out, dev_hard).item(), 5),
-            "dev_kl": round(distill_loss(out, dev_z, dev_hard, "distill", 1.0, 0.0).item(), 5),
-            "dev_teacher_agreement": round(right.float().mean().item(), 5),
+            "dev_cross_entropy": round(F.cross_entropy(out[seen], dev_hard[seen]).item(), 5),
+            "dev_kl": round(distill_loss(out[seen], dev_z[seen], dev_hard[seen], "distill", 1.0, 0.0).item(), 5),
+            "dev_teacher_agreement": round(right[seen].float().mean().item(), 5),
             "dev_teacher_agreement_macro": round(float(np.mean(by_class)), 5),
+            "dev_right_at_limit": None if goal is None else round(goal, 5),
             "lr": opt.param_groups[0]["lr"],
             "seconds": round(time.time() - t0, 2),
         }
         history.append(row)
-        rank = [row["dev_teacher_agreement_macro"], -row["dev_cross_entropy"]]
+        rank = [row["dev_teacher_agreement_macro"] if goal is None else goal, -row["dev_cross_entropy"]]
         if best is None or rank > best["rank"]:
             best = {"rank": rank, "epoch": epoch + 1}
             _save(
@@ -279,6 +314,7 @@ def fit(
             log(
                 f"train[{name}]: epoch {epoch + 1}/{recipe.epochs} loss {row['train_loss']:.3f} "
                 f"dev agreement {row['dev_teacher_agreement']:.3f} (macro {row['dev_teacher_agreement_macro']:.3f})"
+                + ("" if goal is None else f", right at limit {goal:.3f}")
             )
         if stop_after and epoch + 1 >= stop_after:
             raise KeyboardInterrupt
@@ -371,7 +407,7 @@ def train(
             results[name] = read_json(stage.receipt)["summary"]
             continue
         data = training_set(cfg, recipe, split["train"], raw["train"])
-        dev = training_set(cfg, recipe.model_copy(update={"train_fraction": 1.0}), split["dev"], raw["dev"])
+        dev = dev_set(cfg, recipe, split["dev"], raw["dev"])
         present = Counter(data["hard"].tolist())
         empty = [o for i, o in enumerate(inputs["outputs"]) if not present[i]]
         if empty:
@@ -384,7 +420,12 @@ def train(
         folder = stage.begin()
         data["views"] = views(cfg, split["train"], round(size * 8 / 7), log)
         dev_views = views(cfg, split["dev"], size, log)
-        data |= {"dev_views": np.asarray(dev_views)[dev["pick"]], "dev_hard": dev["hard"], "dev_z": dev["z"]}
+        data |= {
+            "dev_views": np.asarray(dev_views)[dev["pick"]],
+            "dev_hard": dev["hard"],
+            "dev_z": dev["z"],
+            "dev_truth": dev["truth"],
+        }
         write_json(folder / "training-ids.json", [split["train"][i]["id"] for i in data["pick"]])
         summary = fit(cfg, name, recipe, folder, stage.fingerprint, data, log, stop_after)
         summary |= {
@@ -394,5 +435,10 @@ def train(
         (folder / "last.pt").unlink()  # only needed to resume
         stage.finish(summary)
         results[name] = summary
-    write_json(cfg.run_dir / "train" / "comparison.json", {k: json.loads(json.dumps(v)) for k, v in results.items()})
+    # Every finished student, including ones trained by an earlier command.
+    receipts = {n: cfg.run_dir / "train" / n / "stage.json" for n in cfg.recipes}
+    write_json(
+        cfg.run_dir / "train" / "comparison.json",
+        {n: read_json(p)["summary"] for n, p in receipts.items() if p.exists()},
+    )
     return results

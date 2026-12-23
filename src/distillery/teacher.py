@@ -6,6 +6,7 @@ can never pick up an old target, and a changed photo has a new digest and is alw
 
 from __future__ import annotations
 
+import dataclasses
 import hashlib
 import os
 import time
@@ -127,6 +128,8 @@ class SiglipTeacher:
 
 
 def _plain(x):
+    if dataclasses.is_dataclass(x) or type(x).__name__ == "SizeDict":
+        return {k: _plain(v) for k, v in vars(x).items() if v is not None}
     if isinstance(x, dict) or hasattr(x, "items"):
         return {str(k): _plain(v) for k, v in x.items()}
     if isinstance(x, list | tuple):

@@ -15,6 +15,7 @@ import hashlib
 import http.client
 import io
 import json
+import re
 import sys
 import threading
 import time
@@ -28,6 +29,9 @@ import yaml
 
 BASE = "https://storage.googleapis.com/openimages/"
 PHOTO_HOST, PHOTO_PATH = "open-images-dataset.s3.amazonaws.com", "/{split}/{id}.jpg"
+# That mirror lacks many training photos. The dataset also lists a 640px copy at the source.
+FALLBACK_HOST = "live.staticflickr.com"
+FALLBACK = re.compile(r"https?://[^/]+/(?:\d+/)?(\d+/\d+_\w+\.jpg)")
 AGENT = {"User-Agent": "distillery-dataset-recipe"}
 FILES = {
     "train": (
@@ -51,10 +55,13 @@ class PhotoHost(threading.local):
 
     connection = None
 
+    def __init__(self, name):
+        self.name = name
+
     def get(self, path):
         for fresh in (False, True):
             if self.connection is None or fresh:
-                self.connection = http.client.HTTPSConnection(PHOTO_HOST, timeout=40)
+                self.connection = http.client.HTTPSConnection(self.name, timeout=40)
             try:
                 self.connection.request("GET", path, headers=AGENT)
                 r = self.connection.getresponse()
@@ -188,7 +195,14 @@ def index(spec, out):
         authors = {}
         for r in csv.reader(io.StringIO(info.read_text("utf-8"))):
             if len(r) >= 8:
-                authors[r[0]] = {"page": r[3], "license": r[4], "author_url": r[5], "author": r[6], "title": r[7]}
+                authors[r[0]] = {
+                    "page": r[3],
+                    "license": r[4],
+                    "author_url": r[5],
+                    "author": r[6],
+                    "title": r[7],
+                    "small": r[10] if len(r) > 10 else "",
+                }
         # Only photos with an author and licence on record are eligible.
         chosen = choose([x for x in labels if x[0] in authors], spec, split)
         return split, {i: {**row, **authors[i]} for i, row in chosen.items()}
@@ -208,7 +222,8 @@ def download(spec, out, workers):
     selection = json.loads((out / "selection.json").read_text())
     jobs = [(s, i) for s in ("test", "dev", "train") for i in sorted(selection[s], key=lambda i: rank(spec["seed"], i))]
     budget, used, lock = spec["max_download_gb"] * 1e9, 0, threading.Lock()
-    failed, stop, host = {}, threading.Event(), PhotoHost()
+    failed, stop = {}, threading.Event()
+    host, fallback, polite = PhotoHost(PHOTO_HOST), PhotoHost(FALLBACK_HOST), threading.Semaphore(12)
 
     def fetch(job):
         nonlocal used
@@ -222,13 +237,24 @@ def download(spec, out, workers):
             failed[image] = "download budget reached"
             return
         target.parent.mkdir(parents=True, exist_ok=True)
-        for attempt in range(4):
+        small = None
+        for attempt in range(5):
             try:
-                data = host.get(PHOTO_PATH.format(split=REMOTE_SPLIT[split], id=image))
+                if small is None:
+                    data = host.get(PHOTO_PATH.format(split=REMOTE_SPLIT[split], id=image))
+                else:
+                    with polite:
+                        data = fallback.get("/" + small)
                 break
             except (OSError, http.client.HTTPException) as e:
-                if attempt == 3 or getattr(e, "code", 0) in (403, 404):
-                    failed[image] = str(e)
+                code = getattr(e, "code", 0)
+                listed = FALLBACK.match(selection[split][image].get("small", ""))
+                if code == 404 and small is None and listed:
+                    small = listed[1]
+                    continue
+                # A redirect here means the author has since removed the photo. Respect that.
+                if attempt == 4 or code in (301, 302, 403, 404, 410):
+                    failed[image] = "no longer available" if code else str(e)
                     return
                 time.sleep(2**attempt)
         tmp = target.with_suffix(".part")

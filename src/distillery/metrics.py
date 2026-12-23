@@ -71,12 +71,12 @@ def evaluate(reference: list[str], top: list[str], accepted, classes: list[str])
     }
 
 
-def sweep(reference: list[str], top: list[str], scores, vetoed) -> list[dict]:
+def sweep(reference: list[str], top: list[str], scores, vetoed, thresholds=tuple(THRESHOLDS)) -> list[dict]:
     ref, top = np.array(reference, object), np.array(top, object)
     scores, vetoed = np.asarray(scores, float), np.asarray(vetoed, bool)
     known, unknown = ref != UNKNOWN, ref == UNKNOWN
     rows = []
-    for t in THRESHOLDS:
+    for t in thresholds:
         ok = (scores >= t) & ~vetoed
         rows.append(
             {
@@ -89,28 +89,34 @@ def sweep(reference: list[str], top: list[str], scores, vetoed) -> list[dict]:
     return rows
 
 
-def pick_threshold(rows: list[dict], limit: float) -> dict:
-    """The lowest threshold that keeps rewarded unknowns within the limit, so known objects lose least."""
-    if rows[0]["unknown_awarded"]["of"] == 0:
+def lowest_threshold(unknown_scores, total: int, limit: float) -> float:
+    """The lowest threshold at which at most `limit` of `total` unknown photos still score high enough.
+
+    `unknown_scores` leaves out photos that are rejected regardless. Worked out from the scores themselves,
+    since a confident student crowds everything into the last thousandth below 1.
+    """
+    s = np.sort(np.asarray(unknown_scores, float))[::-1]
+    allowed = math.floor(limit * total + 1e-9)
+    if len(s) <= allowed:
+        return 0.0
+    return min(1.0, math.floor(s[allowed] * 1e6 + 1) / 1e6)  # just above the first one too many
+
+
+def pick_threshold(reference: list[str], top: list[str], scores, vetoed, limit: float) -> dict:
+    """Keep wrongly awarded unknowns within the limit while losing as few known objects as possible."""
+    unknown, veto = np.array(reference, object) == UNKNOWN, np.asarray(vetoed, bool)
+    if not unknown.any():
         return {
             "threshold": 0.0,
             "met": False,
             "why": "No out-of-collection dev photos, so rejection could not be tuned or measured.",
         }
-    for r in rows:
-        if r["unknown_awarded"]["value"] <= limit:
-            useful = (r["known_correct"]["value"] or 0) > 0
-            return {
-                "threshold": r["threshold"],
-                "met": useful,
-                "at": r,
-                "why": f"Lowest threshold awarding at most {limit:.0%} of unknown dev photos."
-                if useful
-                else "The limit is only reached by rejecting every known object.",
-            }
-    return {
-        "threshold": rows[-1]["threshold"],
-        "met": False,
-        "at": rows[-1],
-        "why": f"No threshold kept awarded unknowns within {limit:.0%}.",
-    }
+    t = lowest_threshold(np.asarray(scores, float)[unknown & ~veto], int(unknown.sum()), limit)
+    at = sweep(reference, top, scores, vetoed, [t])[0]
+    if at["unknown_awarded"]["value"] > limit + 1e-4:
+        met, why = False, f"No threshold kept awarded unknowns within {limit:.0%}."
+    elif not at["known_correct"]["hits"]:
+        met, why = False, "The limit is only reached by rejecting every known object."
+    else:
+        met, why = True, f"Lowest threshold awarding at most {limit:.0%} of unknown dev photos."
+    return {"threshold": t, "met": met, "at": at, "why": why}

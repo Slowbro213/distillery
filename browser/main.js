@@ -1,4 +1,4 @@
-import { centerSquare, openBundle } from "./distillery.js";
+import { centerSquare, decide, openBundle } from "./distillery.js";
 import * as ort from "./node_modules/onnxruntime-web/dist/ort.wasm.min.mjs";
 
 const $ = (id) => document.getElementById(id);
@@ -11,8 +11,11 @@ const row = (cells, kind = "td") => {
 
 /** Compares this browser with the answers stored in the bundle. */
 export async function replay(bundle) {
-  const { fixtures, tolerance } = await bundle.fixtures();
-  const rows = [];
+  const { fixtures, tolerance, decisions } = await bundle.fixtures();
+  const rows = decisions.map((c) => {
+    const got = decide(c.logits, bundle.decision);
+    return { file: c.about, ok: got.decision === c.decision && got.reason === c.reason, inputGap: 0, logitGap: 0, decision: got.decision, expected: c.decision, score: got.score };
+  });
   for (const f of fixtures) {
     const pixels = await bundle.prepare(await bundle.fixture(f.file));
     const got = await bundle.classify(await bundle.fixture(f.file));
@@ -47,7 +50,7 @@ try {
   const bundle = await openBundle(query.get("bundle") ?? "/bundle/", ort, { precision: query.get("precision") ?? undefined, threads: +(query.get("threads") ?? 1) });
   const coldMs = performance.now() - started;
   const names = Object.fromEntries(bundle.manifest.classes.map((c) => [c.id, c.name]));
-  window.harness = { bundle, coldMs, replay: () => replay(bundle), measure: (n) => measure(bundle, n) };
+  window.harness = { bundle, coldMs, refusesNaN: () => { try { decide(bundle.manifest.outputs.map(() => NaN), bundle.decision); return false; } catch (error) { return error.name === "InvalidOutput"; } }, replay: () => replay(bundle), measure: (n) => measure(bundle, n) };
   $("state").textContent = `${bundle.manifest.release} is ready (${bundle.precision}, ${(bundle.downloadBytes / 1e6).toFixed(1)} MB, ${Math.round(coldMs)} ms to load). It knows: ${Object.values(names).join(", ")}.`;
   $("file").disabled = $("replay").disabled = $("speed").disabled = false;
   $("file").onchange = async () => {

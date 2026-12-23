@@ -1,5 +1,49 @@
 {
   "$defs": {
+    "DecisionCase": {
+      "additionalProperties": false,
+      "properties": {
+        "about": {
+          "title": "About",
+          "type": "string"
+        },
+        "logits": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Logits",
+          "type": "array"
+        },
+        "decision": {
+          "title": "Decision",
+          "type": "string"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "enum": [
+                "tie",
+                "background",
+                "below_threshold"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Reason"
+        }
+      },
+      "required": [
+        "about",
+        "logits",
+        "decision",
+        "reason"
+      ],
+      "title": "DecisionCase",
+      "type": "object"
+    },
     "Expected": {
       "additionalProperties": false,
       "properties": {
@@ -90,6 +134,14 @@
       "title": "Schema Version",
       "type": "integer"
     },
+    "decisions": {
+      "description": "Exact inputs to the decision rule, around its threshold",
+      "items": {
+        "$ref": "#/$defs/DecisionCase"
+      },
+      "title": "Decisions",
+      "type": "array"
+    },
     "tolerance": {
       "additionalProperties": {
         "type": "number"
@@ -108,6 +160,7 @@
   },
   "required": [
     "schema_version",
+    "decisions",
     "tolerance",
     "fixtures"
   ],

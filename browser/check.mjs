@@ -39,8 +39,9 @@ const swap = (list) => { [list[0], list[1]] = [list[1], list[0]]; };
 try {
   for (const precision of Object.keys(manifest.model.files)) {
     const { value, requests } = await visit(bundle, `precision=${precision}`,
-      "if(harness.error)return harness;return{rows:await harness.replay(),speed:await harness.measure(40),coldMs:harness.coldMs}");
+      "if(harness.error)return harness;return{nan:harness.refusesNaN(),rows:await harness.replay(),speed:await harness.measure(40),coldMs:harness.coldMs}");
     if (value.error) { problems.push(`${precision}: ${value.error}`); continue; }
+    if (!value.nan) problems.push(`${precision}: an output that is not a number was not refused`);
     for (const r of value.rows) {
       console.log(`${r.ok ? "ok  " : "FAIL"} ${precision.padEnd(8)} ${r.file.padEnd(32)} ${r.decision.padEnd(16)} input ±${r.inputGap.toFixed(4)}  output ±${r.logitGap.toFixed(4)}`);
       if (!r.ok) problems.push(`${precision}: ${r.file} decided ${r.decision}, expected ${r.expected}; input ±${r.inputGap}, output ±${r.logitGap}`);

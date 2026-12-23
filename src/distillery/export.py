@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import math
 import shutil
 import time
 from pathlib import Path
@@ -49,6 +50,25 @@ def synthetic(size: int) -> list[tuple[str, bytes, str, bool]]:
         ("synthetic-dark.png", png(Image.new("RGB", (320, 240), (3, 3, 4))), "Lens covered", True),
         ("synthetic-gray.png", png(Image.fromarray(scene).convert("L")), "Single channel", True),
     ]
+
+
+def decision_cases(outputs: list[str], rule: str, threshold: float) -> list[dict]:
+    """Logits that land just above and just below the threshold, and the special cases."""
+    n, cases = len(outputs), []
+
+    def add(about, raw):
+        d = decide(raw, outputs, rule, threshold)
+        cases.append({"about": about, "logits": raw, "decision": d["decision"], "reason": d["reason"]})
+
+    for about, s in (("just above the threshold", threshold + 1e-6), ("just below the threshold", threshold - 1e-6)):
+        p = s if rule == "probability" else (s * (n - 1) + 1) / n
+        if 1 / n < p < 1:  # otherwise the first class could not be on top
+            add(about, [math.log(p)] + [math.log((1 - p) / (n - 1))] * (n - 1))
+    add("two classes tied for first place", [9.0, 9.0] + [0.0] * (n - 2))
+    add("one clear winner", [30.0] + [0.0] * (n - 1))
+    if outputs[-1] == BACKGROUND:
+        add("background wins", [0.0] * (n - 1) + [30.0])
+    return cases
 
 
 def chosen_photos(cfg: Config) -> list[tuple[str, bytes, str, str]]:
@@ -196,6 +216,7 @@ def export(cfg: Config, release: str | None = None, root: Path | str = "releases
         work / "fixtures" / "index.json",
         {
             "schema_version": SCHEMA,
+            "decisions": decision_cases(outputs, cfg.decision.rule, decision["threshold"]),
             "fixtures": fixtures,
             # Browsers decode JPEG and blend transparency with their own rounding, so inputs may differ by
             # a few levels out of 255. Decisions must match regardless.
