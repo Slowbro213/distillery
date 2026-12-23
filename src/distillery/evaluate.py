@@ -99,7 +99,7 @@ def stress_variants() -> dict:
     return {
         "as taken": (False, lambda im: im),
         "dim light (25%)": (False, lambda im: ImageEnhance.Brightness(im).enhance(0.25)),
-        "slightly out of focus": (False, blur(0.01)),
+        "out of focus (blur of 1% of its width)": (False, blur(0.01)),
         "on its side": (False, lambda im: im.transpose(Image.Transpose.ROTATE_90)),
         "upside down": (False, lambda im: im.transpose(Image.Transpose.ROTATE_180)),
         "held far away": (False, far),

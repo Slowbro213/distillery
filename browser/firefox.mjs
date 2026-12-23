@@ -39,6 +39,7 @@ export async function openFirefox(command = process.env.FIREFOX ?? "firefox") {
     return {
       close,
       goto: (url) => send("browsingContext.navigate", { context, url, wait: "complete" }),
+      shot: async () => (await send("browsingContext.captureScreenshot", { context })).data,
       /** Runs an async function body in the page and returns its JSON result. */
       async run(body) {
         const r = await send("script.evaluate", { target: { context }, awaitPromise: true, expression: `(async()=>JSON.stringify(await(async()=>{${body}})()))()` });

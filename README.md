@@ -11,7 +11,25 @@ The first application is **Worldly Possessions**: somebody shows a ghost a real 
 browser decides what the ghost can wear. The pipeline knows nothing about ghosts or mugs. Those live in
 [`examples/possessions`](examples/possessions).
 
-<!-- results -->
+## What came out
+
+The six-object model, `possessions-v1`, on 1,616 test photos by photographers it never saw:
+
+| | Teacher | Student |
+| --- | --- | --- |
+| Parameters | 1.1 billion | 2.5 million |
+| File | 4.5 GB | 10 MB, or 2.8 MB as int8 |
+| One photo, same desktop processor | 1.8 s | 0.8 ms |
+| One photo in Firefox, WebAssembly, one thread | cannot run | 17 ms, plus 9 ms to prepare it |
+| Right object, if it must pick one of six | 91.9% | 86.2% |
+| Unrelated photos wrongly given an object | 2.3% | 5.1% |
+| Labelled objects recognized and accepted | 63.7% | 54.4% |
+
+**No person has reviewed these photos yet.** The last three rows use labels published with Open Images, which name things that appear
+somewhere in a photo rather than its main subject. That makes the last row look worse than it is, by an unknown amount. Phones have not been tested.
+Rabbits are often mistaken for cats, by both models. The [report](docs/report.md) has the rest.
+
+The trained model is not in this repository. [Rebuild it](#rebuild-the-six-object-model) with the commands below.
 
 ## Try it offline
 
