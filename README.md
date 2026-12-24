@@ -25,8 +25,10 @@ The six-object model, `possessions-v1`, on 1,616 test photos by photographers it
 | Unrelated photos wrongly given an object | 2.3% | 5.1% |
 | Labelled objects recognized and accepted | 63.7% | 54.4% |
 
-**No person has reviewed these photos yet.** The last three rows use labels published with Open Images, which name things that appear
-somewhere in a photo rather than its main subject. That makes the last row look worse than it is, by an unknown amount. Phones have not been tested.
+The last three rows use labels published with Open Images, which name things that appear somewhere in a photo rather than its main subject.
+**One person has reviewed 300 of the test photos**, blind, and agreed with 249 of the 270 published labels among them. By those answers the int8
+student picks the right object for 92.7% and recognizes and accepts 55.6%, close to the 86.5% and 55.5% it gets by the published labels.
+On a phone, only the speed was measured.
 Rabbits are often mistaken for cats, by both models. The [report](docs/report.md) has the rest.
 
 The trained model is not in this repository. [Rebuild it](#rebuild-the-six-object-model) with the commands below.
@@ -130,6 +132,9 @@ python scripts/fetch_openimages.py index    --spec examples/possessions/openimag
 python scripts/fetch_openimages.py download --spec examples/possessions/openimages.yaml --out data/possessions
 distillery run --config examples/possessions/config.yaml --release possessions-v1
 ```
+
+To score a run by the owner's labels too, copy `examples/possessions/annotations-test.csv` to `data/possessions/annotations.csv`
+and run `distillery evaluate --config examples/possessions/config.yaml --replace`. Reports then judge by those labels first. They cover 300 test photos.
 
 The first step reads about 5 GB of public label files and keeps 0.8 GB. The second downloads about 4 GB of photos with their
 author and licence. The teacher is another 4.5 GB. Photos disappear from the source over time, so counts will differ slightly.

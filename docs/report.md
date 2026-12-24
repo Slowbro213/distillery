@@ -5,8 +5,8 @@ Run `possessions`, bundle `possessions-v1`, 23 December 2026. Every figure here 
 **In one paragraph.** A 1.1-billion-parameter SigLIP 2 model scored 9,773 unlabeled photos once, in five minutes on
 a desktop GPU. A 2.5-million-parameter MobileNetV4 learned from those scores in two minutes. It is a 10 MB file, or
 2.8 MB as int8, and needs 17 ms per photo in Firefox. It wrongly rewards about 1 in 20 unrelated photos by the public labels, or 1 in 11 by the teacher's. It misses
-many real objects that are small, blurred or sideways. **No person has checked the test photos yet, so none of this
-is accuracy against people.**
+many real objects that are small, blurred or sideways. One person has since [labelled 300 of the
+test photos](#what-a-person-said), and by those answers it does about as well as by the public labels.
 
 ## What the numbers can and cannot mean
 
@@ -14,7 +14,7 @@ There are three kinds of evidence, and they are never mixed.
 
 | Evidence | Says | Limits |
 | --- | --- | --- |
-| Review | A person judged this photo | None exists yet. The owner plans to check the teacher's answers with `distillery review` |
+| Review | A person judged this photo | One person, 300 test photos, no dev photos. See [below](#what-a-person-said) |
 | Public | Open Images' human-verified label | Says an object appears *somewhere*. Ours is about the one prominent object |
 | Teacher | The student agrees with SigLIP 2 | SigLIP 2 has its own mistakes |
 
@@ -22,6 +22,31 @@ The public labels are weak for this task. The teacher rejects 353 of 987 test ph
 In the samples looked at, most rejections were sensible: people in front of a bookcase labelled `book`, earbuds labelled
 `headphones`, a software box labelled `headphones`. When both name an object, they agree on 629 of 634. So read
 “known, rejected” as an upper bound on the real miss rate, not as the miss rate.
+
+### What a person said
+
+On 2026-12-24, after everything else here was measured, the owner labelled 300 test photos with
+`distillery review --split test --limit 300 --blind`. The answers are in
+[annotations-test.csv](../examples/possessions/annotations-test.csv). Nothing was retrained, no threshold was changed,
+and all other tables in this report still use the public labels.
+
+270 of the photos also have a public label, and the owner agreed with 249 (92%). Of the other 21, 11 were labelled `book`
+although the photo mainly shows something else.
+
+The review shows about as many photos for each of the teacher's answers, so each photo is weighted by how common that
+answer is among all 1,616 test photos. This is the int8 student, with 95% intervals from resampling the photos:
+
+| | By the owner's answers | By the public labels |
+| --- | --- | --- |
+| Right object, if it must pick one of six | 92.7% (86–98) | 86.5% |
+| Recognized and accepted | 55.6% (48–64) | 55.5% |
+
+The two columns cover different photos: 300 on the left, the 1,501 with a public label on the right.
+
+- **Books are a real weakness.** The student accepted 6 of the 35 photos in which the owner saw a book. The labels aren't
+  the main reason for its poor result there.
+- **Wrong awards stay uncertain.** The owner saw none of the six objects in 42 photos, and 5 of those were given one.
+  That is too few for a useful rate.
 
 ## Data
 
@@ -187,7 +212,7 @@ Offline cost: 5 minutes of teacher time, 2 minutes per student, about 17 GB of d
 As a prototype, yes: the contract, the browser code and the refusal of broken bundles are all tested. As something to call
 finished, not yet. Still open:
 
-1. A person reviewing dev and test photos, then `distillery evaluate --replace` and a new export. Nothing needs retraining for that.
+1. A person reviewing dev photos and the rest of the test photos, then `distillery evaluate --replace` and a new export. Nothing needs retraining for that.
 2. Real phone photos of the six objects, and of things that are not.
 3. Speed and memory on a real phone.
 4. Agreed limits for wrong awards, download size and delay. The 10% used here was a starting point.
